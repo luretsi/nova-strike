@@ -133,9 +133,8 @@ async function boot() {
   const powerups = createPowerups({ scene, camera, player, projectiles, enemies, combat, hud }); // Phase 3
   game = createGame({ player, projectiles, enemies, waves, combat, hud, powerups }); // states
 
-  // Audio (T4.4): WebAudio synth — pure observer of game events; the context
-  // is created/resumed lazily on user gesture (autoplay policy). Music is
-  // lookahead-scheduled from the rAF loop below (rAF stops → music stops).
+  // Audio: generated soundtrack/SFX with synth fallback. It remains a pure
+  // observer; the AudioContext is created/resumed lazily on user gesture.
   audio = createAudio({ projectiles, combat, hud });
   hud.setMuted(audio.muted); // persistent chip matches persisted mute at boot
 
@@ -170,7 +169,7 @@ async function boot() {
   //   __novaStrike.waves.skipToWave(4)         // jump straight to HEAVY METAL
   //   __novaStrike.enemies.activeCount()
   //   __novaStrike.powerups.spawn('shield', { x, y, z })  // force a drop orb (Phase 3 tests)
-  //   __novaStrike.audio.state()              // { supported, ctxState, muted, musicPlaying }
+  //   __novaStrike.audio.state()              // context/mute/current-track state
   //   __novaStrike.audio.setMuted(true)       // mute + persist (localStorage novastrike.muted)
   //   __novaStrike.audio.play('explosion')    // safe test hook — never throws
   //   __novaStrike.perf.start('label')        // T5.2 perf sampler (docs/TESTING.md):
@@ -226,7 +225,7 @@ function tick(now) {
     game && game.state === 'playing' ? player : null,
   );
   shake.update(dt);
-  if (audio) audio.update(); // music scheduler (no-op while paused/muted)
+  if (audio) audio.update(); // stable audio surface; currently event-driven
 
   if (perf) perf.beforeRender(); // whole-frame info accumulation starts here
   composer.render();

@@ -1,8 +1,9 @@
 // ============================================================================
-// AUDIO — WebAudio synth SFX + bass loop (T4.4, FR-10 / TC-6)
+// AUDIO — generated soundtrack/SFX + WebAudio fallbacks (FR-10 / TC-6)
 // ----------------------------------------------------------------------------
-// Every sound is synthesized at runtime — no audio asset files, no new runtime
-// dependencies. The module is a pure OBSERVER: it subscribes to gameBus events
+// ACE-Step music and Stable Audio effects are decoded into AudioBuffers. The
+// original synth catalogue remains as a no-network fallback. The module is a
+// pure OBSERVER: it subscribes to gameBus events
 // and settable hooks on projectiles/combat, and never emits gameBus events of
 // its own — the harness event stream, gameplay logic, RNG streams and drop
 // sequences are untouched (determinism safe by construction).
@@ -22,20 +23,20 @@
 //   shieldHit / shieldBreak               metallic ping, crack
 //   pickup (pitch per type) / nova        arpeggio, boom+riser
 //   waveStart / waveComplete / uiStart / gameOver
-//   music                                 stretch synthwave bass loop,
-//                                         playing-state only, rAF-scheduled
+//   music                                 menu, per-wave, and game-over tracks
+//                                         with overlapping gain crossfades
 //
 // MUTING: M key (AUDIO.muteKey) toggles; persisted in localStorage under
 // AUDIO.mutedKey. Muting ramps the master gain to 0 and stops new triggers.
 //
 // API:
 //   createAudio({ projectiles?, combat?, hud? }) → audio
-//   audio.update()      — music scheduler tick; call once per frame (rAF)
+//   audio.update()      — retained no-op for the stable public surface
 //   audio.setMuted(v)   — mute/unmute + persist (+ HUD mute chip & float label)
 //   audio.toggleMute()  — the M-key path
 //   audio.play(name, opt) — safe test hook (never throws): 'explosion',
 //                           'pickup' with { type }, …
-//   audio.state()       — { supported, ctxState, muted, musicPlaying }
+//   audio.state()       — { supported, ctxState, muted, musicPlaying, musicTrack }
 //   audio.muted         — getter
 // ============================================================================
 
@@ -72,6 +73,13 @@ export function createAudio({ projectiles, combat, hud } = {}) {
   let noiseBuf = null;     // shared 1 s white-noise buffer
   let muted = loadMuted();
   const lastPlay = {};     // sfx name → ctx time of last trigger (cooldowns)
+  const buffers = new Map();
+  const pendingBuffers = new Map();
+  let musicTrack = 'menu';
+  let activeMusic = null;  // { key, path, source, gain }
+  let standbyMusicPath = null;
+  let musicRequest = 0;
+  let musicPlaying = AUDIO.music.enabled;
 
   // -- Context management -----------------------------------------------------
 
@@ -109,10 +117,55 @@ export function createAudio({ projectiles, combat, hud } = {}) {
   // arrives, and the .catch keeps rejections out of the console.
   function onGesture() {
     const c = ensureContext();
-    if (c && c.state === 'suspended') c.resume().catch(noop);
+    if (!c) return;
+    const resumed = c.state === 'suspended' ? c.resume() : Promise.resolve();
+    resumed.then(() => {
+      for (const path of Object.values(AUDIO.files.sfx)) loadBuffer(path);
+      transitionMusic(musicTrack);
+    }).catch(noop);
   }
   window.addEventListener('keydown', onGesture);
   window.addEventListener('mousedown', onGesture);
+
+  // -- Generated assets -------------------------------------------------------
+
+  function loadBuffer(path) {
+    if (!path || !ctx) return Promise.resolve(null);
+    if (buffers.has(path)) return Promise.resolve(buffers.get(path));
+    if (pendingBuffers.has(path)) return pendingBuffers.get(path);
+    const pending = fetch(path)
+      .then((response) => response.ok ? response.arrayBuffer() : Promise.reject(new Error('audio fetch failed')))
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => {
+        buffers.set(path, buffer);
+        pendingBuffers.delete(path);
+        return buffer;
+      })
+      .catch(() => {
+        pendingBuffers.delete(path);
+        return null;
+      });
+    pendingBuffers.set(path, pending);
+    return pending;
+  }
+
+  function playSample(name, spec) {
+    const path = AUDIO.files.sfx[name];
+    if (!path || !Number.isFinite(spec.sampleGain)) return false;
+    const buffer = buffers.get(path);
+    if (!buffer) {
+      loadBuffer(path);
+      return false;
+    }
+    const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
+    source.buffer = buffer;
+    gain.gain.value = spec.sampleGain;
+    source.connect(gain);
+    gain.connect(master);
+    source.start();
+    return true;
+  }
 
   // -- Synth primitives ---------------------------------------------------------
 
@@ -336,64 +389,75 @@ export function createAudio({ projectiles, combat, hud } = {}) {
       const cd = spec.cooldown !== undefined ? spec.cooldown : 0;
       if (cd > 0 && lastPlay[name] !== undefined && now - lastPlay[name] < cd) return false;
       lastPlay[name] = now;
-      builder(spec, now + 0.001, opt);
+      if (!playSample(name, spec)) builder(spec, now + 0.001, opt);
       return true;
     } catch {
       return false; // a broken spec/audio graph must never break the game
     }
   }
 
-  // -- Bass loop (stretch) — lookahead scheduler driven from the rAF loop --------
+  // -- Soundtrack crossfades --------------------------------------------------
 
-  let musicPlaying = false;
-  let musicStep = 0;
-  let musicNext = 0;
+  function update() {}
 
-  function scheduleMusicNote(freq, t0) {
-    const m = AUDIO.music;
-    const o = ctx.createOscillator();
-    o.type = m.wave;
-    o.frequency.value = freq;
-    const f = ctx.createBiquadFilter();
-    f.type = 'lowpass';
-    f.frequency.value = m.filterFreq;
-    f.Q.value = m.filterQ;
-    const g = ctx.createGain();
-    applyEnv(g, t0, m.gain, m.noteLen);
-    o.connect(f);
-    f.connect(g);
-    g.connect(musicBus);
-    o.start(t0);
-    o.stop(t0 + m.noteLen + 0.05);
-  }
+  async function transitionMusic(key) {
+    musicTrack = key;
+    musicPlaying = !!key && AUDIO.music.enabled;
+    if (!musicPlaying || !ctx || ctx.state !== 'running') return;
+    if (activeMusic && activeMusic.key === key) return;
+    const request = ++musicRequest;
+    const path = key === 'menu'
+      ? AUDIO.files.music.menu
+      : key === 'gameOver'
+        ? AUDIO.files.music.gameOver
+        : AUDIO.files.music.waves[key - 1];
+    const buffer = await loadBuffer(path);
+    if (!buffer || request !== musicRequest || musicTrack !== key || ctx.state !== 'running') return;
 
-  function update() {
-    if (!musicPlaying || muted || !AUDIO.music.enabled) return;
-    const c = ensureContext();
-    if (!c || c.state !== 'running') return;
-    const m = AUDIO.music;
-    const stepDur = 60 / m.bpm / m.stepsPerBeat;
-    const now = ctx.currentTime;
-    // After a suspended/muted gap the schedule is behind the clock — re-anchor
-    // instead of bursting through every missed step.
-    if (musicNext < now - 0.05) musicNext = now + 0.05;
-    while (musicNext < now + m.lookahead) {
-      const freq = m.steps[musicStep % m.steps.length];
-      if (freq > 0) scheduleMusicNote(freq, musicNext);
-      musicStep++;
-      musicNext += stepDur;
+    try {
+      const now = ctx.currentTime;
+      const fade = AUDIO.music.crossfade;
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = buffer;
+      source.loop = true;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(AUDIO.music.gain, now + fade);
+      source.connect(gain);
+      gain.connect(musicBus);
+      source.start(now);
+
+      const outgoing = activeMusic;
+      activeMusic = { key, path, source, gain };
+      if (outgoing) {
+        outgoing.gain.gain.cancelScheduledValues(now);
+        outgoing.gain.gain.setValueAtTime(outgoing.gain.gain.value, now);
+        outgoing.gain.gain.linearRampToValueAtTime(0, now + fade);
+        outgoing.source.onended = () => {
+          if (activeMusic.path !== outgoing.path && standbyMusicPath !== outgoing.path) {
+            buffers.delete(outgoing.path);
+          }
+        };
+        outgoing.source.stop(now + fade + AUDIO.music.stopPadding);
+      }
+
+      const next = typeof key === 'number'
+        ? AUDIO.files.music.waves[key]
+        : AUDIO.files.music.waves[0];
+      const previousStandby = standbyMusicPath;
+      standbyMusicPath = next || null;
+      if (previousStandby && previousStandby !== path && previousStandby !== standbyMusicPath) {
+        buffers.delete(previousStandby);
+      }
+      if (standbyMusicPath) {
+        const standby = standbyMusicPath;
+        loadBuffer(standby).then(() => {
+          if (standbyMusicPath !== standby && activeMusic.path !== standby) buffers.delete(standby);
+        });
+      }
+    } catch {
+      // Keep the outgoing track alive if graph construction fails.
     }
-  }
-
-  function startMusic() {
-    if (!ensureContext()) return;
-    musicPlaying = true;
-    musicStep = 0;
-    musicNext = ctx.currentTime + 0.1;
-  }
-
-  function stopMusic() {
-    musicPlaying = false; // already-scheduled notes ring out (< lookahead)
   }
 
   // -- Mute --------------------------------------------------------------------
@@ -427,13 +491,16 @@ export function createAudio({ projectiles, combat, hud } = {}) {
   gameBus.on('stateChange', ({ to }) => {
     if (to === 'playing') {
       play('uiStart');
-      startMusic();
+      transitionMusic(1);
     } else if (to === 'gameover') {
-      stopMusic();
+      transitionMusic('gameOver');
       play('gameOver');
     }
   });
-  gameBus.on('waveStart', () => play('waveStart'));
+  gameBus.on('waveStart', ({ n }) => {
+    transitionMusic(n);
+    play('waveStart');
+  });
   gameBus.on('waveComplete', () => play('waveComplete'));
   gameBus.on('enemyKilled', ({ type }) => play(type === 'heavy' ? 'bigExplosion' : 'explosion'));
   gameBus.on('playerHit', () => play('playerHit'));
@@ -464,6 +531,7 @@ export function createAudio({ projectiles, combat, hud } = {}) {
       ctxState: ctx ? ctx.state : 'none',
       muted,
       musicPlaying,
+      musicTrack,
     };
   }
 

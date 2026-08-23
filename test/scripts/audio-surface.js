@@ -6,7 +6,7 @@
 // output (synthetic events are not trusted gestures — the AudioContext stays
 // suspended and play() is a documented silent no-op, docs/TESTING.md):
 //   1. window.__novaStrike.audio exists with the full method surface
-//   2. state() shape { supported, ctxState, muted, musicPlaying }
+//   2. state() shape { supported, ctxState, muted, musicPlaying, musicTrack }
 //   3. setMuted persists (localStorage novastrike.muted); M key toggles
 //      through the real keydown path, in menu AND playing states
 //   4. every SFX name in TUNING.AUDIO.sfx (17 expected, incl. the T5.0
@@ -14,8 +14,8 @@
 //      an unknown name returns false
 //   5. audio is a pure observer — a wildcard gameBus subscription around all
 //      the ops above must stay EMPTY while the game idles in the menu
-//   6. music flag lifecycle: musicPlaying true while playing, false after
-//      game over, true again after restart (the music itself is silent
+//   6. soundtrack lifecycle: wave 1 while playing, game-over music after
+//      death, then wave 1 again after restart (the music itself is silent
 //      headless; only the flag is asserted)
 // Checks run as eval steps that throw on failure — a failed check lands in
 // the run's errors and fails the `no-errors` assert (docs/TESTING.md).
@@ -56,7 +56,8 @@ export default {
         const st = window.__novaStrike.audio.state();
         if (!st || st.supported !== true
           || !['running', 'suspended', 'none'].includes(st.ctxState)
-          || typeof st.muted !== 'boolean' || typeof st.musicPlaying !== 'boolean')
+          || typeof st.muted !== 'boolean' || typeof st.musicPlaying !== 'boolean'
+          || st.musicTrack !== 'menu')
           throw new Error('audio-surface: bad state() ' + JSON.stringify(st));
         window.__asLog = [];
         window.__asOff = window.__novaTest.bus.on('*', (name) => window.__asLog.push(name));
@@ -134,7 +135,8 @@ export default {
       do: 'eval',
       code: `() => {
         const st = window.__novaStrike.audio.state();
-        if (st.musicPlaying !== true) throw new Error('audio-surface: musicPlaying should be true while playing');
+        if (st.musicPlaying !== true || st.musicTrack !== 1)
+          throw new Error('audio-surface: wave 1 music should be active while playing');
         window.__novaStrike.audio.setMuted(false);
       }`,
     },
@@ -150,7 +152,7 @@ export default {
       }`,
     },
 
-    // 6b. death → game over stops the music flag (gameOver cue silent).
+    // 6b. death → game over crossfades to the requiem (gameOver cue silent).
     { t: 5000, do: 'eval', code: '() => window.__novaStrike.combat.damagePlayer(200)' },
     {
       t: 6600,
@@ -158,7 +160,8 @@ export default {
       code: `() => {
         const st = window.__novaStrike.audio.state();
         if (window.__novaStrike.game.state !== 'gameover') throw new Error('audio-surface: expected gameover');
-        if (st.musicPlaying !== false) throw new Error('audio-surface: musicPlaying should be false on game over');
+        if (st.musicPlaying !== true || st.musicTrack !== 'gameOver')
+          throw new Error('audio-surface: game-over music should be active');
       }`,
     },
 
@@ -172,7 +175,8 @@ export default {
       code: `() => {
         const st = window.__novaStrike.audio.state();
         if (window.__novaStrike.game.state !== 'playing') throw new Error('audio-surface: expected playing after restart');
-        if (st.musicPlaying !== true) throw new Error('audio-surface: musicPlaying should be true after restart');
+        if (st.musicPlaying !== true || st.musicTrack !== 1)
+          throw new Error('audio-surface: wave 1 music should be active after restart');
         if (st.muted !== false) throw new Error('audio-surface: should end unmuted');
       }`,
     },

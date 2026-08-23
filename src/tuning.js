@@ -581,10 +581,10 @@ export const TUNING = {
   },
 
   // --- Audio (FR-10 / TC-6, T4.4) — consumed by src/audio.js ------------------
-  // Every sound is synthesized with the Web Audio API — no asset files. All
-  // knobs live here: master volume, per-SFX synthesis specs (wave, exponential
-  // frequency sweep freq0→freq1 in Hz, duration in s, gain, repeat throttle),
-  // the mute key + persistence, and the (stretch) synthwave bass loop.
+  // Generated OGG assets provide the primary soundtrack and effects. The synth
+  // specs remain as resilient fallbacks while a sample loads or if decoding is
+  // unavailable. Every volume, transition time, path, and fallback knob lives
+  // here.
   //
   //   tone layer   { wave, freq0, freq1?, dur, gain, filterFreq?, filterQ?,
   //                  detuneHz?, at? (delay s), count?, spacing? }
@@ -603,11 +603,49 @@ export const TUNING = {
     mutedKey: 'novastrike.muted',   // localStorage persistence ('1' | '0')
     attack: 0.008,                  // gain-envelope attack (anti-click, s)
 
+    files: {
+      music: {
+        menu: 'assets/audio/music/menu_4100.ogg',
+        gameOver: 'assets/audio/music/game_over_4111.ogg',
+        waves: [
+          'assets/audio/music/wave_01_4101.ogg',
+          'assets/audio/music/wave_02_4102.ogg',
+          'assets/audio/music/wave_03_4103.ogg',
+          'assets/audio/music/wave_04_4104.ogg',
+          'assets/audio/music/wave_05_4105.ogg',
+          'assets/audio/music/wave_06_4106.ogg',
+          'assets/audio/music/wave_07_4107.ogg',
+          'assets/audio/music/wave_08_4108.ogg',
+          'assets/audio/music/wave_09_4109.ogg',
+          'assets/audio/music/wave_10_4110.ogg',
+        ],
+      },
+      sfx: {
+        playerShot: 'assets/audio/sfx/player_shot_5100.ogg',
+        enemyShot: 'assets/audio/sfx/enemy_shot_5101.ogg',
+        enemyCharge: 'assets/audio/sfx/enemy_charge_5102.ogg',
+        chargeTelegraph: 'assets/audio/sfx/charge_telegraph_5103.ogg',
+        enemyHit: 'assets/audio/sfx/enemy_hit_5104.ogg',
+        explosion: 'assets/audio/sfx/explosion_5105.ogg',
+        bigExplosion: 'assets/audio/sfx/big_explosion_5106.ogg',
+        playerDeath: 'assets/audio/sfx/player_death_5107.ogg',
+        playerHit: 'assets/audio/sfx/player_hit_5108.ogg',
+        shieldHit: 'assets/audio/sfx/shield_hit_5109.ogg',
+        shieldBreak: 'assets/audio/sfx/shield_break_5110.ogg',
+        pickup: 'assets/audio/sfx/pickup_5111.ogg',
+        nova: 'assets/audio/sfx/nova_5112.ogg',
+        waveStart: 'assets/audio/sfx/wave_start_5113.ogg',
+        waveComplete: 'assets/audio/sfx/wave_complete_5114.ogg',
+        uiStart: 'assets/audio/sfx/ui_start_5115.ogg',
+        gameOver: 'assets/audio/sfx/game_over_5116.ogg',
+      },
+    },
+
     sfx: {
       // FR-10 "laser fire (short pew)" / "enemy shot (lower pew)"
-      playerShot:  { wave: 'square',   freq0: 880, freq1: 190, dur: 0.09, gain: 0.1, cooldown: 0.03 },
-      enemyShot:   { wave: 'triangle', freq0: 380, freq1: 95,  dur: 0.12, gain: 0.08, cooldown: 0.05 },
-      enemyCharge: { wave: 'sawtooth', freq0: 230, freq1: 48,  dur: 0.26, gain: 0.12, cooldown: 0.1 }, // heavy's big red bolt
+      playerShot:  { wave: 'square',   freq0: 880, freq1: 190, dur: 0.09, gain: 0.1, sampleGain: 0.16, cooldown: 0.03 },
+      enemyShot:   { wave: 'triangle', freq0: 380, freq1: 95,  dur: 0.12, gain: 0.08, sampleGain: 0.14, cooldown: 0.05 },
+      enemyCharge: { wave: 'sawtooth', freq0: 230, freq1: 48,  dur: 0.26, gain: 0.12, sampleGain: 0.3, cooldown: 0.1 }, // heavy's big red bolt
       // FR-4 heavy charge telegraph (T5.0): RISING wind-up tone while the
       // glow grows, handing off to the descending `enemyCharge` release sweep
       // at fire time. Swell layers (freq + filter sweep up, gain floor→peak
@@ -616,6 +654,7 @@ export const TUNING = {
       // to the wind-up length are followed automatically.
       chargeTelegraph: {
         cooldown: 0.2,
+        sampleGain: 0.24,
         dur: 1.6,
         release: 0.06,
         growl: { wave: 'sawtooth', freq0: 48, freq1: 165, gain: 0.18,   // revving motor
@@ -626,22 +665,26 @@ export const TUNING = {
       // Enemy took a non-fatal hit (blip + high tick)
       enemyHit: {
         cooldown: 0.045,
+        sampleGain: 0.12,
         blip: { wave: 'square', freq0: 520, freq1: 300, dur: 0.05, gain: 0.06 },
         tick: { gain: 0.05, filter: 'highpass', freq0: 2600, freq1: 1800, dur: 0.05, q: 0.7 },
       },
       // FR-10 "explosion (noise burst + low thump)"; big = heavy kills
       explosion: {
         cooldown: 0.06,
+        sampleGain: 0.28,
         noise: { gain: 0.26, filter: 'lowpass', freq0: 2600, freq1: 130, dur: 0.5, q: 0.8 },
         thump: { wave: 'sine', freq0: 130, freq1: 40, dur: 0.35, gain: 0.32 },
       },
       bigExplosion: {
         cooldown: 0.08,
+        sampleGain: 0.36,
         noise: { gain: 0.36, filter: 'lowpass', freq0: 3200, freq1: 60, dur: 0.9, q: 0.9 },
         thump: { wave: 'sine', freq0: 95, freq1: 26, dur: 0.8, gain: 0.44 },
       },
       // FR-10 "big explosion for player death" (boom + descending tail)
       playerDeath: {
+        sampleGain: 0.48,
         noise: { gain: 0.3, filter: 'lowpass', freq0: 3400, freq1: 45, dur: 1.0, q: 0.9 },
         thump: { wave: 'sine', freq0: 80, freq1: 22, dur: 0.95, gain: 0.5 },
         tail:  { wave: 'sawtooth', freq0: 420, freq1: 55, dur: 0.8, gain: 0.14 },
@@ -649,56 +692,51 @@ export const TUNING = {
       // FR-10 "player damage (low thud + alarm blip)"
       playerHit: {
         cooldown: 0.05,
+        sampleGain: 0.34,
         thump: { wave: 'sine', freq0: 150, freq1: 45, dur: 0.22, gain: 0.34 },
         alarm: { wave: 'square', freq0: 780, freq1: 780, dur: 0.07, gain: 0.1, count: 2, spacing: 0.11 },
       },
       // FR-10 "shield hit (metallic ping)" — detuned pair beats like metal
       shieldHit: {
         cooldown: 0.04,
+        sampleGain: 0.2,
         ping:    { wave: 'triangle', freq0: 1318, freq1: 1318, dur: 0.16, gain: 0.14, detuneHz: 9 },
         sparkle: { gain: 0.05, filter: 'highpass', freq0: 3200, freq1: 3200, dur: 0.05, q: 0.7 },
       },
       // FR-10 "shield break (crack)"
       shieldBreak: {
+        sampleGain: 0.3,
         crack: { gain: 0.24, filter: 'bandpass', freq0: 1800, freq1: 240, dur: 0.28, q: 1.2 },
         drop:  { wave: 'square', freq0: 620, freq1: 130, dur: 0.2, gain: 0.14 },
       },
       // FR-10 "power-up collect (rising arpeggio, pitch per type)"
       pickup: {
-        wave: 'triangle', gain: 0.14, dur: 0.1, spacing: 0.07,
+        wave: 'triangle', gain: 0.14, sampleGain: 0.22, dur: 0.1, spacing: 0.07,
         semitones: [0, 4, 7],        // ascending major triad
         baseDefault: 523,
         base: { triple: 523, rapid: 587, laser: 659, shield: 440, repair: 392, nova: 330 },
       },
       // FR-10 "nova (deep boom + riser)"
       nova: {
+        sampleGain: 0.5,
         riser: { wave: 'sawtooth', freq0: 150, freq1: 900, dur: 0.16, gain: 0.13 },
         noise: { gain: 0.4, filter: 'lowpass', freq0: 2400, freq1: 45, dur: 0.85, q: 0.9 },
         thump: { wave: 'sine', freq0: 60, freq1: 24, dur: 0.95, gain: 0.5 },
       },
       // FR-10 "wave start (sweep)"
-      waveStart: { wave: 'sawtooth', freq0: 170, freq1: 690, dur: 0.45, gain: 0.12, filterFreq: 1500, filterQ: 1 },
-      waveComplete: { wave: 'triangle', gain: 0.13, dur: 0.12, spacing: 0.12, notes: [523, 659] },
-      uiStart:   { wave: 'square', freq0: 660, freq1: 880, dur: 0.1, gain: 0.1 }, // confirm / game start
-      gameOver:  { wave: 'triangle', gain: 0.14, dur: 0.2, spacing: 0.17, notes: [440, 330, 220] },
+      waveStart: { wave: 'sawtooth', freq0: 170, freq1: 690, dur: 0.45, gain: 0.12, sampleGain: 0.25, filterFreq: 1500, filterQ: 1 },
+      waveComplete: { wave: 'triangle', gain: 0.13, sampleGain: 0.22, dur: 0.12, spacing: 0.12, notes: [523, 659] },
+      uiStart:   { wave: 'square', freq0: 660, freq1: 880, dur: 0.1, gain: 0.1, sampleGain: 0.2 }, // confirm / game start
+      gameOver:  { wave: 'triangle', gain: 0.14, sampleGain: 0.25, dur: 0.2, spacing: 0.17, notes: [440, 330, 220] },
     },
 
-    // Stretch: minimal synthwave bass loop — subtle, playing state only,
-    // lookahead-scheduled from the rAF loop (rAF stops → music stops).
+    // Generated soundtrack: menu + one track per wave + game-over requiem.
+    // Transitions run through overlapping GainNodes for equal-duration fades.
     music: {
-      enabled: true,               // false = no bass loop at all
-      gain: 0.16,
-      bpm: 112,
-      stepsPerBeat: 2,             // 8th notes
-      lookahead: 0.25,             // scheduler lookahead (s)
-      wave: 'sawtooth',
-      filterFreq: 420,             // lowpass on the bass voice
-      filterQ: 6,
-      noteLen: 0.21,
-      steps: [                     // 16-step line (Hz; 0 = rest): Am → F → G
-        55, 0, 110, 55, 0, 55, 110, 0,
-        43.65, 0, 87.31, 43.65, 0, 49, 98, 0,
-      ],
+      enabled: true,
+      gain: 0.42,
+      crossfade: 2.25,
+      stopPadding: 0.1,
     },
   },
 };

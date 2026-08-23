@@ -46,7 +46,7 @@ the nova clears the field. High score persists in `localStorage`.
 - `src/rng.js` — seeded mulberry32 with per-decision-family streams
 - `src/hud.js` — DOM overlay HUD (not WebGL)
 - `src/perf.js` — DEV-gated performance surface (`window.__novaStrike.perf`, tree-shaken from `dist/`)
-- `public/assets/` — runtime GLB models + nebula textures (Vite copies `public/` into `dist/`)
+- `public/assets/` — runtime GLBs, textures, generated soundtrack, and SFX (copied into `dist/`)
 - `art/models/` — MoGen `.mog` model sources
 - `test/` — scripted test harness (`test/run.mjs`), one-off probes (`test/_*.mjs`)
 - `docs/TESTING.md` — harness API, script format, bus events (authoritative)

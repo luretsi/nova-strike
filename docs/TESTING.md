@@ -349,7 +349,7 @@ per wind-up — by releasing fire before sustained DPS kills the heavy),
 strate — TTD + hull-band asserts encoding the T5.1 balance arc),
 `audio-surface.js` (audio regression: handle shape,
 state(), mute persistence + M key, every SFX play-safe, no gameBus
-emissions, music flag lifecycle — checks run as eval steps that throw on
+emissions, soundtrack lifecycle — checks run as eval steps that throw on
 failure, so a failed check lands in `errors` and fails `no-errors`),
 `perf-surface.js` (T5.2 perf-handle regression: handle shape, whole-frame
 draw calls > 0, LOOSE headless smoke avgFps ≥ 30, restart ×3 leaves
@@ -367,13 +367,16 @@ Debug handle for `eval` steps: `window.__novaStrike` exposes `game`, `combat`,
 and magnetizes like a real one), `powerups.shieldCharges`,
 `powerups.activeTimed`, `powerups.activeOrbCount()`.
 
-Audio (T4.4): `window.__novaStrike.audio` —
-`state()` → `{ supported, ctxState, muted, musicPlaying }`,
+Audio: `window.__novaStrike.audio` —
+`state()` → `{ supported, ctxState, muted, musicPlaying, musicTrack }`, where
+`musicTrack` is `'menu'`, `1`–`10`, or `'gameOver'`,
 `setMuted(bool)` (persists in localStorage `novastrike.muted`, mirrors the
 state onto the persistent HUD mute chip `hud.setMuted`), `toggleMute()`, and
 `play(name, opt?)` — a safe test hook that never throws (e.g.
 `audio.play('explosion')`, `audio.play('pickup', { type: 'nova' })`).
-Audio is a pure observer (gameBus subscriptions + private hooks on
+The generated soundtrack crossfades between menu, per-wave, and game-over
+tracks. Generated SFX use the existing event/private-hook catalogue with synth
+fallbacks while assets load or if decoding fails. Audio is a pure observer (gameBus subscriptions + private hooks on
 projectiles/combat — it emits no bus events, so event logs and determinism are
 unaffected). Synthetic harness events are not trusted user gestures, so in
 headless runs the AudioContext usually stays `suspended` and `play()` is a
