@@ -1,0 +1,41 @@
+// Nova Strike — enemy FIGHTER (T1.3)
+// Medium (~3 m wingspan) angular gunship: wide trapezoid wings, orange gun ports.
+// Forward = -Z, centered at origin.
+
+material "hull_gunmetal" (color=[1.0, 1.0, 1.0], metallic=1.0, roughness=0.35, prompt="dark gunmetal sci-fi spaceship hull plating, machined metal panels with recessed seams, subtle scratches, fine panel line details", base_color_texture="textures/enemy_drone/hull_gunmetal_albedo.png", normal_texture="textures/enemy_drone/hull_gunmetal_normal.png", metallic_roughness_texture="textures/enemy_drone/hull_gunmetal_metallicRoughness.png", occlusion_texture="textures/enemy_drone/hull_gunmetal_ao.png")
+material "gun_orange" (color=[1.0, 0.45, 0.08], emissive=[1.0, 0.35, 0.05], emissive_strength=3.5)
+material "canopy_glass" (color=[0.04, 0.07, 0.10], metallic=0.9, roughness=0.12)
+
+scene {
+  // angular central fuselage + tapering nose
+  chamfered_box "body" (size=[0.6, 0.42, 1.7], radius=0.06, pos=[0, 0, 0], mat="hull_gunmetal")
+  frustum "nose" (bottom=[0.6, 0.42], top=[0.16, 0.14], height=0.7, rx=-90, pos=[0, 0, -1.18], mat="hull_gunmetal")
+
+  // wide swept trapezoid wings (solid hulls), mirrored to both sides
+  mirror "wings" (axis=x) {
+    hull "wing_r" (points=[[0.28, 0.035, -0.45], [0.28, -0.035, -0.45],
+                           [0.28, 0.035, 0.55],  [0.28, -0.035, 0.55],
+                           [1.5, 0.035, 0.05],   [1.5, -0.035, 0.05],
+                           [1.5, 0.035, 0.45],   [1.5, -0.035, 0.45]], mat="hull_gunmetal")
+  }
+
+  // canopy + dorsal fin
+  chamfered_box "canopy" (size=[0.34, 0.18, 0.55], radius=0.05, pos=[0, 0.26, -0.35], mat="canopy_glass")
+  box "fin" (size=[0.06, 0.35, 0.45], pos=[0, 0.36, 0.55], mat="hull_gunmetal")
+
+  // twin engines
+  cylinder "engine_l" (radius=0.11, height=0.3, rx=90, pos=[-0.18, 0, 0.92], mat="hull_gunmetal")
+  cylinder "engine_r" (radius=0.11, height=0.3, rx=90, pos=[ 0.18, 0, 0.92], mat="hull_gunmetal")
+
+  // wingtip gun pods with orange muzzle ports
+  mirror "pods" (axis=x) {
+    cylinder "pod" (radius=0.055, height=0.55, rx=90, pos=[1.45, 0, 0], mat="hull_gunmetal")
+    cylinder "muzzle" (radius=0.032, height=0.05, rx=90, pos=[1.45, 0, -0.275], mat="gun_orange")
+  }
+
+  // chin cannons flanking the nose with orange muzzle ports
+  mirror "chin" (axis=x) {
+    cylinder "gun" (radius=0.035, height=0.56, rx=90, pos=[0.16, -0.10, -1.10], mat="hull_gunmetal")
+    cylinder "muzzle" (radius=0.022, height=0.05, rx=90, pos=[0.16, -0.10, -1.375], mat="gun_orange")
+  }
+}

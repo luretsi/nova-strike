@@ -1,0 +1,12 @@
+// Nova Strike — asteroid (T1.5)
+// Faceted icosphere with noise + jitter: rocky, irregular, low-poly.
+// Size variants come from scale in game code; this is the ~2.4 m reference.
+
+material "rock" (
+  color=[0.38, 0.34, 0.30], metallic=0.0, roughness=0.95,
+  prompt="dark grey asteroid rock, rocky mineral surface, small craters, dust and fine cracks", base_color_texture="textures/asteroid/rock_albedo.png", normal_texture="textures/asteroid/rock_normal.png", metallic_roughness_texture="textures/asteroid/rock_metallicRoughness.png", occlusion_texture="textures/asteroid/rock_ao.png")
+
+scene {
+  icosphere "asteroid" (radius=1.2, subdivisions=2, noise=0.35, jitter=0.2,
+                        faceted=1, seed=42, scale=[1.15, 0.9, 1.05], mat="rock")
+}

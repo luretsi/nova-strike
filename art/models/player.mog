@@ -1,0 +1,56 @@
+// Nova Strike — player fighter (T1.1)
+// Angular aggressive fighter, ~4 m wingspan, forward = -Z, centred at origin.
+// hull_dark = PBR (remote texture service); canopy/accents/engines = untextured emissive.
+
+material "hull_dark" (
+  color=[0.16, 0.17, 0.20], metallic=0.85, roughness=0.45,
+  prompt="dark gunmetal sci-fi fighter hull armour, angular metal panels, faint recessed panel lines, subtle scuffs and wear", base_color_texture="textures/player/hull_dark_albedo.png", normal_texture="textures/player/hull_dark_normal.png", metallic_roughness_texture="textures/player/hull_dark_metallicRoughness.png", occlusion_texture="textures/player/hull_dark_ao.png")
+material "canopy_cyan" (color=[0.0, 0.9, 1.0], emissive=[0.0, 0.85, 1.0], emissive_strength=3.0, roughness=0.15)
+material "accent_cyan" (color=[0.0, 0.85, 1.0], emissive=[0.0, 0.8, 1.0], emissive_strength=2.5, roughness=0.3)
+material "engine_magenta" (color=[1.0, 0.1, 0.9], emissive=[1.0, 0.05, 0.85], emissive_strength=3.5, roughness=0.3)
+
+scene {
+  // ---- fuselage: z -1.1 .. +1.3 ----
+  chamfered_box "fuselage" (size=[0.6, 0.42, 2.4], pos=[0, 0, 0.1], radius=0.05, faceted=1, mat="hull_dark")
+
+  // ---- nose wedge: z -1.85 .. -1.05 (overlaps fuselage by 0.05) ----
+  frustum "nose" (bottom=[0.58, 0.40], top=[0.10, 0.08], height=0.8,
+                  pos=[0, 0, -1.45], rx=-90, faceted=1, mat="hull_dark")
+
+  // ---- cockpit canopy: cyan emissive gem, sunk into hull top ----
+  ellipsoid "canopy" (size=[0.36, 0.26, 0.75], pos=[0, 0.20, -0.45], faceted=1, mat="canopy_cyan")
+
+  // ---- cyan accent strips ----
+  box "spine_strip" (size=[0.05, 0.02, 1.7], pos=[0, 0.215, 0.1], mat="accent_cyan")
+  mirror "side_strips" (axis=x) {
+    box "strip_r" (size=[0.02, 0.06, 1.5], pos=[0.305, 0.02, 0.2], mat="accent_cyan")
+  }
+
+  // ---- tail fins (overlap hull) ----
+  chamfered_box "fin_dorsal" (size=[0.04, 0.45, 0.5], pos=[0, 0.38, 0.75], radius=0.01, faceted=1, mat="hull_dark")
+  chamfered_box "fin_ventral" (size=[0.04, 0.30, 0.4], pos=[0, -0.30, 0.80], radius=0.01, faceted=1, mat="hull_dark")
+
+  // ---- wings + emissive tip strips: swept back, slight anhedral; tips reach x ~2.0 ----
+  mirror "wings" (axis=x) {
+    group "wing_r" (pos=[1.1, -0.02, 0.28], rot=[0, -18, -5]) {
+      chamfered_box "panel" (size=[1.85, 0.06, 0.9], radius=0.02, faceted=1, mat="hull_dark")
+      box "tip_strip" (pos=[0.70, 0, 0], size=[0.06, 0.08, 0.62], mat="accent_cyan")
+    }
+  }
+
+  // ---- forward gun barrels flanking the nose ----
+  mirror "guns" (axis=x) {
+    cylinder "gun_r" (radius=0.035, height=0.7, pos=[0.18, -0.08, -1.3], rx=90,
+                      segments=8, faceted=1, mat="hull_dark")
+  }
+
+  // ---- engines: hollow nozzle + magenta emissive flame ----
+  mirror "engines" (axis=x) {
+    group "engine_r" (pos=[0.16, 0, 0]) {
+      tube "nozzle" (outer=0.14, inner=0.10, height=0.3, pos=[0, 0, 1.35], rx=90,
+                     segments=12, faceted=1, mat="hull_dark")
+      cylinder "flame" (radius=0.09, height=0.35, pos=[0, 0, 1.55], rx=90,
+                        segments=8, faceted=1, mat="engine_magenta")
+    }
+  }
+}

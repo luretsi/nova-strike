@@ -1,0 +1,21 @@
+// Nova Strike — enemy DRONE (T1.2)
+// Small (~1.4 m) fast interceptor: sleek needle silhouette, X-fins, exposed red core.
+// Forward = -Z, centered at origin.
+
+material "hull_gunmetal" (color=[1.0, 1.0, 1.0], metallic=1.0, roughness=0.35, prompt="dark gunmetal sci-fi spaceship hull plating, machined metal panels with recessed seams, subtle scratches, fine panel line details", base_color_texture="textures/enemy_drone/hull_gunmetal_albedo.png", normal_texture="textures/enemy_drone/hull_gunmetal_normal.png", metallic_roughness_texture="textures/enemy_drone/hull_gunmetal_metallicRoughness.png", occlusion_texture="textures/enemy_drone/hull_gunmetal_ao.png")
+material "core_red" (color=[1.0, 0.06, 0.03], emissive=[1.0, 0.08, 0.03], emissive_strength=3.0)
+
+scene {
+  // needle fuselage along Z: nose cone -> body -> engine shoulder -> exhaust nozzle
+  cone "nose" (radius=0.08, height=0.5, rx=-90, pos=[0, 0, -0.57], mat="hull_gunmetal")
+  cylinder "body" (radius=0.08, height=0.7, rx=90, pos=[0, 0, 0], mat="hull_gunmetal")
+  sphere "core" (radius=0.115, pos=[0, 0, 0], mat="core_red")
+  torus "core_ring" (major=0.115, minor=0.02, rx=90, pos=[0, 0, 0], mat="hull_gunmetal")
+  cylinder "engine_shoulder" (radius=0.1, height=0.14, rx=90, pos=[0, 0, 0.38], mat="hull_gunmetal")
+  cone "nozzle" (radius=0.075, height=0.16, rx=90, pos=[0, 0, 0.50], mat="hull_gunmetal")
+
+  // four swept blade fins in an X configuration around the fuselage axis
+  array "fins" (count=4, around=z, start_angle=45) {
+    box "fin" (pos=[0.24, 0, 0.14], size=[0.38, 0.014, 0.22], mat="hull_gunmetal")
+  }
+}

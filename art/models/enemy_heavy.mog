@@ -1,0 +1,47 @@
+// Nova Strike — enemy HEAVY (T1.4)
+// Large (~7 m) armored cruiser: bulky hull, side nacelles, red accents,
+// and a prominent forward cannon arm (charge-shot beam origin at its muzzle).
+// Forward = -Z, centered at origin.
+
+material "hull_dark" (color=[1.0, 1.0, 1.0], metallic=0.85, roughness=0.55, prompt="heavy armored warship hull, dark charcoal metal plates, battle-worn scratches, industrial rivets and deep panel lines", base_color_texture="textures/enemy_heavy/hull_dark_albedo.png", normal_texture="textures/enemy_heavy/hull_dark_normal.png", metallic_roughness_texture="textures/enemy_heavy/hull_dark_metallicRoughness.png", occlusion_texture="textures/enemy_heavy/hull_dark_ao.png")
+material "accent_red" (color=[1.0, 0.05, 0.03], emissive=[1.0, 0.08, 0.04], emissive_strength=3.0)
+
+scene {
+  // main hull + upper superstructure + belly keel
+  chamfered_box "hull" (size=[2.4, 1.3, 3.4], radius=0.12, pos=[0, 0, 0.2], mat="hull_dark")
+  chamfered_box "super" (size=[1.5, 0.55, 1.8], radius=0.08, pos=[0, 0.85, 0.5], mat="hull_dark")
+  box "keel" (size=[1.2, 0.5, 2.2], pos=[0, -0.85, 0.3], mat="hull_dark")
+
+  // angled front armor sponsons
+  box "cheek_l" (size=[0.9, 1.0, 0.5], ry=35, pos=[-1.35, 0, -1.15], mat="hull_dark")
+  box "cheek_r" (size=[0.9, 1.0, 0.5], ry=-35, pos=[ 1.35, 0, -1.15], mat="hull_dark")
+
+  // side nacelles with red glow rings
+  capsule "nacelle_l" (radius=0.5, height=2.4, rx=90, pos=[-1.65, 0, 0.7], mat="hull_dark")
+  capsule "nacelle_r" (radius=0.5, height=2.4, rx=90, pos=[ 1.65, 0, 0.7], mat="hull_dark")
+  torus "glow_ring_l" (major=0.5, minor=0.05, rx=90, pos=[-1.65, 0, 1.1], mat="accent_red")
+  torus "glow_ring_r" (major=0.5, minor=0.05, rx=90, pos=[ 1.65, 0, 1.1], mat="accent_red")
+
+  // forward cannon arm: base housing -> octagonal shroud -> barrel -> muzzle
+  chamfered_box "arm_base" (size=[0.9, 0.9, 1.0], radius=0.08, pos=[0, 0, -1.95], mat="hull_dark")
+  cylinder "shroud" (radius=0.36, height=1.1, segments=8, rx=90, pos=[0, 0, -2.95], mat="hull_dark")
+  cylinder "barrel" (radius=0.28, height=2.0, rx=90, pos=[0, 0, -3.4], mat="hull_dark")
+  torus "muzzle_ring" (major=0.30, minor=0.07, rx=90, pos=[0, 0, -4.3], mat="hull_dark")
+  sphere "muzzle_core" (radius=0.2, pos=[0, 0, -4.35], mat="accent_red")
+  cylinder "piston_l" (radius=0.06, height=1.0, rx=90, pos=[-0.33, 0.15, -3.8], mat="hull_dark")
+  cylinder "piston_r" (radius=0.06, height=1.0, rx=90, pos=[ 0.33, 0.15, -3.8], mat="hull_dark")
+
+  // red sensor eye on the superstructure + red strips on the hull front
+  box "eye" (size=[0.7, 0.08, 0.07], pos=[0, 0.95, -0.40], mat="accent_red")
+  box "strip_l" (size=[0.12, 0.06, 0.07], pos=[-0.75, 0.45, -1.52], mat="accent_red")
+  box "strip_r" (size=[0.12, 0.06, 0.07], pos=[ 0.75, 0.45, -1.52], mat="accent_red")
+
+  // rear engine block + triple nozzles with red glow
+  chamfered_box "engine_block" (size=[1.8, 1.0, 0.6], radius=0.08, pos=[0, 0, 2.15], mat="hull_dark")
+  cylinder "nozzle_l" (radius=0.22, height=0.4, rx=90, pos=[-0.55, 0, 2.6], mat="hull_dark")
+  cylinder "nozzle_m" (radius=0.22, height=0.4, rx=90, pos=[ 0.0, 0, 2.6], mat="hull_dark")
+  cylinder "nozzle_r" (radius=0.22, height=0.4, rx=90, pos=[ 0.55, 0, 2.6], mat="hull_dark")
+  cylinder "nozzle_glow_l" (radius=0.16, height=0.08, rx=90, pos=[-0.55, 0, 2.80], mat="accent_red")
+  cylinder "nozzle_glow_m" (radius=0.16, height=0.08, rx=90, pos=[ 0.0, 0, 2.80], mat="accent_red")
+  cylinder "nozzle_glow_r" (radius=0.16, height=0.08, rx=90, pos=[ 0.55, 0, 2.80], mat="accent_red")
+}
